@@ -12,6 +12,45 @@ from common import (CLASSES, DATA_DIR, RESULTS_DIR, SEED, Preprocessor,
 MACRO_GAIN_THRESHOLD = 0.01
 MAX_CLASS_F1_LOSS = 0.03
 BOOTSTRAP_REPLICATES = 2000
+_AUG_WORKER = {}
+
+
+def _init_aug_worker(model_path, paths, labels):
+    global _AUG_WORKER
+    cv2.setNumThreads(1)
+    from features import FeatureExtractor
+    _AUG_WORKER = {
+        "extractor": FeatureExtractor(model_path, min_conf=0.3),
+        "paths": paths,
+        "labels": labels,
+    }
+
+
+def _augment_image(img, rng):
+    h, w = img.shape[:2]
+    out_img = cv2.flip(img, 1) if rng.rand() < 0.5 else img
+    matrix = cv2.getRotationMatrix2D((w / 2, h / 2), rng.uniform(-12, 12), rng.uniform(0.9, 1.1))
+    matrix[:, 2] += rng.uniform(-0.05, 0.05, 2) * np.array([w, h])
+    out_img = cv2.warpAffine(out_img, matrix, (w, h), borderMode=cv2.BORDER_REPLICATE)
+    out_img = cv2.convertScaleAbs(out_img, alpha=rng.uniform(0.75, 1.25), beta=rng.uniform(-20, 20))
+    if rng.rand() < 0.3:
+        out_img = cv2.GaussianBlur(out_img, (3, 3), 0)
+    return out_img
+
+
+def _augment_worker(job):
+    source_global, aug_seed = job
+    path = str(_AUG_WORKER["paths"][source_global])
+    img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        return None
+    img = _augment_image(img, np.random.RandomState(aug_seed))
+    features = _AUG_WORKER["extractor"].extract_dataset_image(img)
+    if features is None:
+        return None
+    return (source_global, features["lm"], features["bs"], features["hog"],
+            cv2.resize(img, (48, 48), interpolation=cv2.INTER_AREA),
+            _AUG_WORKER["labels"][source_global])
 
 
 def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
@@ -20,8 +59,7 @@ def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
     The test split is excluded. This function never overwrites src or an existing archive.
     """
     import multiprocessing as mp
-    import os
-    from features import FeatureExtractor, ensure_model_file
+    from features import ensure_model_file
 
     src = Path(src)
     out = Path(out)
@@ -47,38 +85,9 @@ def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
         for source_global in np.tile(idx, n_each)[:need]:
             jobs.append((int(source_global), int(rng.randint(0, 2**31 - 1))))
 
-    worker = {"ex": None}
-
-    def augment(img, aug_rng):
-        h, w = img.shape[:2]
-        out_img = cv2.flip(img, 1) if aug_rng.rand() < 0.5 else img
-        matrix = cv2.getRotationMatrix2D((w / 2, h / 2), aug_rng.uniform(-12, 12), aug_rng.uniform(0.9, 1.1))
-        matrix[:, 2] += aug_rng.uniform(-0.05, 0.05, 2) * np.array([w, h])
-        out_img = cv2.warpAffine(out_img, matrix, (w, h), borderMode=cv2.BORDER_REPLICATE)
-        out_img = cv2.convertScaleAbs(out_img, alpha=aug_rng.uniform(0.75, 1.25), beta=aug_rng.uniform(-20, 20))
-        if aug_rng.rand() < 0.3:
-            out_img = cv2.GaussianBlur(out_img, (3, 3), 0)
-        return out_img
-
-    def init(model_path):
-        cv2.setNumThreads(1)
-        worker["ex"] = FeatureExtractor(model_path, min_conf=0.3)
-
-    def work(job):
-        source_global, aug_seed = job
-        path = str(paths[source_global])
-        img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
-        if img is None:
-            return None
-        img = augment(img, np.random.RandomState(aug_seed))
-        f = worker["ex"].extract_dataset_image(img)
-        if f is None:
-            return None
-        return (source_global, f["lm"], f["bs"], f["hog"],
-                cv2.resize(img, (48, 48), interpolation=cv2.INTER_AREA), y[source_global])
-
-    with mp.Pool(workers, initializer=init, initargs=(str(ensure_model_file()),)) as pool:
-        results = list(pool.imap(work, jobs, chunksize=16))
+    with mp.Pool(workers, initializer=_init_aug_worker,
+                 initargs=(str(ensure_model_file()), paths, y)) as pool:
+        results = list(pool.imap(_augment_worker, jobs, chunksize=16))
 
     kept = [r for r in results if r is not None]
     if not kept:
