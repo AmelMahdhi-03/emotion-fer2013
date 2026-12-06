@@ -118,6 +118,20 @@ Do not claim that augmentation helps unless the improvement exceeds +0.02 macro-
 
 Verified in `/home/amel_mahdhi/venv`: `python -m py_compile train.py` and `python train.py --help`. These checks validate syntax and CLI options only; **no training command has been executed**. The baseline, augmented, and regularized commands will be recorded with their seed and duration in `results/` after each user-run. Do not describe those training commands or their results as tested before then.
 
+### Validation results (seed 42, test untouched)
+
+| run | val macro-F1 | val minimum F1 | minimum-class F1 |
+|---|---:|---:|---|
+| no augmentation (`_p0_noaug`) | 0.5673 | 0.3894 | disgusted |
+| augmentation (`_p0_aug`) | 0.5948 | 0.4590 | sad |
+| regularized (`_p0_reg`) | 0.5704 | 0.4550 | sad |
+
+- Augmentation improves disgusted F1 substantially, from **0.39 to 0.52**.
+- The macro-F1 increase from **0.567 to 0.595** is within the noise and is not established as significant; Phase 0 used one validation result, not five-fold cross-validation or a bootstrap interval.
+- `_p0_reg` is not superior to `_p0_aug` on validation (macro-F1 0.5704 vs 0.5948; minimum F1 0.4550 vs 0.4590).
+- `_p0_aug` still reduces sad F1 from 0.4796 to 0.4590 versus `_p0_noaug`, so it is not an unrestricted improvement of every class.
+- **No model is retained from Phase 0.** The test set was not evaluated.
+
 ## 9. Next steps
 
 1. Point `--data` at a real FER2013 / FERPlus tree and re-run prepare → extract → train → search_depth.  
