@@ -132,6 +132,15 @@ Verified in `/home/amel_mahdhi/venv`: `python -m py_compile train.py` and `pytho
 - `_p0_aug` still reduces sad F1 from 0.4796 to 0.4590 versus `_p0_noaug`, so it is not an unrestricted improvement of every class.
 - **No model is retained from Phase 0.** The test set was not evaluated.
 
+## Phase 1 grouped cross-validation protocol
+
+- The CV pool is train + val only: 30,758 rows. The 637 test rows are excluded from splitting, augmentation, fitting, tuning, and selection.
+- A new Phase 1 augmented archive is required. It must contain `source_idx` and must never overwrite `data/features_aug.npz` or `data/features.npz`.
+- The new archive is generated once. Within each fold, augmentation copies are filtered to sources belonging to that fold's training partition; copies for validation sources are excluded.
+- `cv_eval.py` uses 5-fold stratified grouped CV with seed 42. The original and augmented rows from the same source remain in the same fold.
+- Bootstrap seed: 42, 2,000 replicates. It is applied to paired out-of-fold predictions, one prediction per train+val row. The interval is a percentile confidence interval and is therefore approximate.
+- Retention thresholds are: bootstrap 95% CI for mean macro-F1 gain excludes zero, mean macro-F1 gain is greater than 0.01, and no class loses more than 0.03 in mean per-class F1.
+
 ## 9. Next steps
 
 1. Point `--data` at a real FER2013 / FERPlus tree and re-run prepare → extract → train → search_depth.  
