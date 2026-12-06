@@ -16,12 +16,12 @@ BOOTSTRAP_REPLICATES = 2000
 _AUG_WORKER = {}
 
 
-def _init_aug_worker(model_path, paths, labels):
+def _init_aug_worker(model_path, paths, labels, feature_version):
     global _AUG_WORKER
     cv2.setNumThreads(1)
     from features import FeatureExtractor
     _AUG_WORKER = {
-        "extractor": FeatureExtractor(model_path, min_conf=0.3),
+        "extractor": FeatureExtractor(model_path, min_conf=0.3, feature_version=feature_version),
         "paths": paths,
         "labels": labels,
     }
@@ -54,7 +54,7 @@ def _augment_worker(job):
             _AUG_WORKER["labels"][source_global])
 
 
-def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
+def generate_aug_archive(src, out, target_ratio, max_per_image, workers, feature_version):
     """Generate a new train+val augmentation archive once, with global source_idx.
 
     The test split is excluded. This function never overwrites src or an existing archive.
@@ -70,6 +70,10 @@ def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
         raise SystemExit("Refusing to overwrite existing archive: %s" % out)
 
     d = np.load(src, allow_pickle=False)
+    if feature_version == "v2" and "feature_version" not in d.files:
+        raise SystemExit("v2 source archive is missing feature_version metadata")
+    if "feature_version" in d.files and str(d["feature_version"].item()) != feature_version:
+        raise SystemExit("source archive feature version does not match --feature-version")
     y, split, paths = d["y"], d["split"], d["paths"]
     pool = np.flatnonzero((split == 0) | (split == 1))
     counts = np.bincount(y[pool], minlength=len(CLASSES))
@@ -87,7 +91,7 @@ def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
             jobs.append((int(source_global), int(rng.randint(0, 2**31 - 1))))
 
     with mp.Pool(workers, initializer=_init_aug_worker,
-                 initargs=(str(ensure_model_file()), paths, y)) as pool:
+                 initargs=(str(ensure_model_file()), paths, y, feature_version)) as pool:
         results = list(pool.imap(_augment_worker, jobs, chunksize=16))
 
     kept = [r for r in results if r is not None]
@@ -99,7 +103,8 @@ def generate_aug_archive(src, out, target_ratio, max_per_image, workers):
     hog = np.stack([r[3] for r in kept]).astype(np.float32)
     pix = np.stack([r[4] for r in kept]).astype(np.uint8)
     ya = np.asarray([r[5] for r in kept], dtype=np.int64)
-    np.savez_compressed(out, lm=lm, bs=bs, hog=hog, pix=pix, y=ya, source_idx=source_idx)
+    np.savez_compressed(out, lm=lm, bs=bs, hog=hog, pix=pix, y=ya, source_idx=source_idx,
+                        feature_version=np.array(feature_version))
     print("saved", out, "rows", len(ya), "source_idx", len(source_idx))
 
 
@@ -194,8 +199,9 @@ def bootstrap_ci(y_true, pred_base, pred_aug, replicates):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--generate-aug-archive", metavar="OUT")
-    ap.add_argument("--aug-archive", default=str(DATA_DIR / "features_aug_phase1.npz"))
-    ap.add_argument("--src", default=str(DATA_DIR / "features.npz"))
+    ap.add_argument("--feature-version", choices=["v1", "v2"], default="v1")
+    ap.add_argument("--aug-archive", default=None)
+    ap.add_argument("--src", default=None)
     ap.add_argument("--target-ratio", type=float, default=0.6)
     ap.add_argument("--max-per-image", type=int, default=6)
     ap.add_argument("--workers", type=int, default=max(1, (__import__("os").cpu_count() or 2) - 1))
@@ -205,17 +211,22 @@ def main():
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--bootstrap", type=int, default=BOOTSTRAP_REPLICATES)
     args = ap.parse_args()
+    if args.src is None:
+        args.src = str(DATA_DIR / ("features_v2.npz" if args.feature_version == "v2" else "features.npz"))
+    if args.aug_archive is None:
+        args.aug_archive = str(DATA_DIR / ("features_aug_v2.npz" if args.feature_version == "v2"
+                                           else "features_aug_phase1.npz"))
 
     if args.only_fold is not None and args.folds != 5:
         ap.error("--only-fold requires --folds 5")
 
     if args.generate_aug_archive:
         generate_aug_archive(args.src, args.generate_aug_archive, args.target_ratio,
-                             args.max_per_image, args.workers)
+                             args.max_per_image, args.workers, args.feature_version)
         return
 
     ensure_dirs()
-    feats, y, split = load_features(args.src)
+    feats, y, split = load_features(args.src, feature_version=args.feature_version)
     pool = np.flatnonzero((split == 0) | (split == 1))
     y_pool = y[pool]
 
@@ -232,6 +243,10 @@ def main():
         raise SystemExit("source_idx outside source feature archive")
     if np.any(split[aug["source_idx"]] == 2):
         raise SystemExit("Augmented archive contains test sources")
+    if "feature_version" in ad.files and str(ad["feature_version"].item()) != args.feature_version:
+        raise SystemExit("augmented archive feature version does not match --feature-version")
+    if args.feature_version == "v2" and "feature_version" not in ad.files:
+        raise SystemExit("v2 augmented archive is missing feature_version metadata")
 
     widths = (512, 256, 128)
     dropout = 0.3

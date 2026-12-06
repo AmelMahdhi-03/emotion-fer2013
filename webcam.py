@@ -49,9 +49,11 @@ def main():
     pre = Preprocessor.load(pre_path)
     net = NumpyMLP.load(npz_path)
     need_hog = "hog" in pre.blocks
+    feature_version = getattr(pre, "feature_version", "v1")
     print("model: %s | blocks: %s" % (npz_path.name, "+".join(pre.blocks)))
 
-    ex = FeatureExtractor(min_conf=0.5, want_blendshapes="bs" in pre.blocks)
+    ex = FeatureExtractor(min_conf=0.5, want_blendshapes="bs" in pre.blocks,
+                          feature_version=feature_version)
     sm = Smoother(tau=args.tau, margin=args.margin)
     if args.backend == "dshow":
         cap = cv2.VideoCapture(args.camera, cv2.CAP_DSHOW)

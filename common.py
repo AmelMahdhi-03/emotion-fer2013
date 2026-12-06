@@ -51,9 +51,10 @@ class Preprocessor:
     equalize=True gives every block the same total weight (useful for SVM-RBF,
     otherwise the 900 HOG dims would drown the ~290 landmark dims)."""
 
-    def __init__(self, blocks, equalize=False):
+    def __init__(self, blocks, equalize=False, feature_version="v1"):
         self.blocks = list(blocks)
         self.equalize = equalize
+        self.feature_version = feature_version
         self.mean, self.std, self.weight = {}, {}, {}
 
     def fit(self, feats):
@@ -226,9 +227,15 @@ def append_results(rows):
     return df
 
 
-def load_features(path=None):
+def load_features(path=None, feature_version=None):
     path = path or (DATA_DIR / "features.npz")
     d = np.load(path, allow_pickle=False)
+    if feature_version == "v2" and "feature_version" not in d.files:
+        raise ValueError("v2 feature archive is missing feature_version metadata")
+    if feature_version is not None and "feature_version" in d.files:
+        stored_version = str(d["feature_version"].item())
+        if stored_version != feature_version:
+            raise ValueError("feature archive is %s, expected %s" % (stored_version, feature_version))
     feats = {k: d[k] for k in ("lm", "bs", "hog", "pix")}
     return feats, d["y"], d["split"]
 

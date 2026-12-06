@@ -12,15 +12,15 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from common import CLASSES, DATA_DIR, SEED, ensure_dirs, list_images
-from features import FeatureExtractor, ensure_model_file, BS_DIM, HOG_DIM, LM_DIM
+from features import FeatureExtractor, ensure_model_file, BS_DIM, HOG_DIM, LM_DIM, LM_DIM_V2
 
 _EX = None
 
 
-def _init(model_path):
+def _init(model_path, feature_version):
     global _EX
     cv2.setNumThreads(1)
-    _EX = FeatureExtractor(model_path, min_conf=0.3)
+    _EX = FeatureExtractor(model_path, min_conf=0.3, feature_version=feature_version)
 
 
 def _work(path):
@@ -37,10 +37,15 @@ def _work(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="folder with face_* dirs OR train/test/<emotion> dirs")
-    ap.add_argument("--out", default=str(DATA_DIR / "features.npz"))
+    ap.add_argument("--feature-version", choices=["v1", "v2"], default="v1")
+    ap.add_argument("--out", default=None, help="output archive (default depends on --feature-version)")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--limit", type=int, default=0, help="use only N random images (quick test)")
     args = ap.parse_args()
+
+    if args.out is None:
+        args.out = str(DATA_DIR / ("features_v2.npz" if args.feature_version == "v2" else "features.npz"))
+    lm_dim = LM_DIM_V2 if args.feature_version == "v2" else LM_DIM
 
     ensure_dirs()
     paths, labels = list_images(args.data)
@@ -79,7 +84,8 @@ def main():
     else:
         print("WARNING: split_indices.npz not found; falling back to an internal stratified split.")
 
-    with mp_proc.Pool(args.workers, initializer=_init, initargs=(str(model_path),)) as pool:
+    with mp_proc.Pool(args.workers, initializer=_init,
+                      initargs=(str(model_path), args.feature_version)) as pool:
         it = pool.imap(_work, paths, chunksize=32)
         try:
             from tqdm import tqdm
@@ -90,7 +96,7 @@ def main():
 
     n = len(paths)
     valid = np.array([r is not None for r in results])
-    lm = np.zeros((n, LM_DIM), np.float32)
+    lm = np.zeros((n, lm_dim), np.float32)
     bs = np.zeros((n, BS_DIM), np.float32)
     hog = np.zeros((n, HOG_DIM), np.float32)
     pix = np.zeros((n, 48, 48), np.uint8)
@@ -131,7 +137,7 @@ def main():
         split[tr], split[va], split[te] = 0, 1, 2
 
     np.savez_compressed(args.out, lm=lm, bs=bs, hog=hog, pix=pix, y=labels, split=split,
-                        paths=np.array(paths))
+                        paths=np.array(paths), feature_version=np.array(args.feature_version))
     print("\nFace detected in %.1f%% of images" % (100 * valid.mean()))
     for i, c in enumerate(CLASSES):
         m = labels == i

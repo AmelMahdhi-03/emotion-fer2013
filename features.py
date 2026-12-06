@@ -32,6 +32,10 @@ KEY_IDX = sorted(set(LIPS + L_EYE + R_EYE + L_BROW + R_BROW + OVAL + NOSE))
 
 N_GEO = 10
 LM_DIM = 2 * len(KEY_IDX) + N_GEO
+NOSE_V2 = NOSE + [98, 327, 129, 358]
+KEY_IDX_V2 = sorted(set(LIPS + L_EYE + R_EYE + L_BROW + R_BROW + OVAL + NOSE_V2))
+N_GEO_V2 = 22
+LM_DIM_V2 = 2 * len(KEY_IDX_V2) + N_GEO_V2
 BS_DIM = 52
 HOG_SIZE = 48
 _HOG = cv2.HOGDescriptor((HOG_SIZE, HOG_SIZE), (16, 16), (8, 8), (8, 8), 9)
@@ -82,6 +86,39 @@ def geo_features(p):
     ], dtype=np.float32)
 
 
+def _angle(p, a, b):
+    delta = p[b] - p[a]
+    return float(np.arctan2(delta[1], delta[0]) / np.pi)
+
+
+def geo_features_v2(p):
+    """22 distances and orientations from normalized brow, nose, eye, and mouth landmarks."""
+    return np.array([
+        _d(p, 61, 291),
+        _d(p, 13, 14),
+        _d(p, 0, 17),
+        _d(p, 386, 374),
+        _d(p, 159, 145),
+        _d(p, 105, 159),
+        _d(p, 334, 386),
+        _d(p, 107, 336),
+        _d(p, 168, 6),
+        _d(p, 98, 327),
+        _d(p, 1, 13),
+        _angle(p, 276, 300),
+        _angle(p, 46, 70),
+        _angle(p, 168, 6),
+        _angle(p, 98, 327),
+        _angle(p, 61, 291),
+        _angle(p, 0, 13),
+        _angle(p, 17, 14),
+        _angle(p, 263, 362),
+        _angle(p, 33, 133),
+        _angle(p, 105, 159),
+        _angle(p, 334, 386),
+    ], dtype=np.float32)
+
+
 def face_crop(gray, pts_px, margin=0.15, size=HOG_SIZE):
     H, W = gray.shape[:2]
     x0, y0 = pts_px.min(0)
@@ -95,7 +132,9 @@ def face_crop(gray, pts_px, margin=0.15, size=HOG_SIZE):
 
 
 class FeatureExtractor:
-    def __init__(self, model_path=None, min_conf=0.5, want_blendshapes=True):
+    def __init__(self, model_path=None, min_conf=0.5, want_blendshapes=True, feature_version="v1"):
+        if feature_version not in ("v1", "v2"):
+            raise ValueError("feature_version must be 'v1' or 'v2'")
         model_path = ensure_model_file() if model_path is None else model_path
         opts = vision.FaceLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=str(model_path)),
@@ -104,6 +143,7 @@ class FeatureExtractor:
             output_face_blendshapes=want_blendshapes)
         self.landmarker = vision.FaceLandmarker.create_from_options(opts)
         self.want_blendshapes = want_blendshapes
+        self.feature_version = feature_version
         self.warned_bs = False
 
     def extract(self, rgb, want_hog=True):
@@ -115,7 +155,10 @@ class FeatureExtractor:
             return None
         pts = np.array([[p.x * W, p.y * H] for p in res.face_landmarks[0][:468]], dtype=np.float32)
         npts = normalize_points(pts)
-        lm = np.concatenate([npts[KEY_IDX].reshape(-1), geo_features(npts)]).astype(np.float32)
+        if self.feature_version == "v2":
+            lm = np.concatenate([npts[KEY_IDX_V2].reshape(-1), geo_features_v2(npts)]).astype(np.float32)
+        else:
+            lm = np.concatenate([npts[KEY_IDX].reshape(-1), geo_features(npts)]).astype(np.float32)
 
         if res.face_blendshapes and len(res.face_blendshapes[0]) == BS_DIM:
             bs = np.array([c.score for c in res.face_blendshapes[0]], dtype=np.float32)

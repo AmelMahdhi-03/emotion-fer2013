@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--rf-trees", type=int, default=300)
     ap.add_argument("--rf-depth", type=int, default=25)
     ap.add_argument("--aug", action="store_true", help="add data/features_aug.npz (train rows only)")
+    ap.add_argument("--feature-version", choices=["v1", "v2"], default="v1")
     ap.add_argument("--skip-test", action="store_true", help="do not evaluate or report the test split")
     ap.add_argument("--no-best-json", action="store_true", help="do not write models/best_mlp.json")
     ap.add_argument("--suffix", default=None, help="name suffix for saved models (default: _aug with --aug)")
@@ -47,16 +48,25 @@ def main():
         args.epochs = min(args.epochs, 5)
         args.cnn_epochs = min(args.cnn_epochs, 5)
         args.rf_trees = min(args.rf_trees, 50)
-    suffix = args.suffix if args.suffix is not None else ("_aug" if args.aug else "")
+    default_suffix = ("_v2_aug" if args.aug else "_v2") if args.feature_version == "v2" \
+        else ("_aug" if args.aug else "")
+    suffix = args.suffix if args.suffix is not None else default_suffix
     models = [m for m in args.models.split(",") if m]
     for m in models:
         if m not in ("mlp", "rf", "cnn"):
             raise SystemExit("unknown model '%s' (choose from mlp, rf, cnn)" % m)
 
     ensure_dirs()
-    feats, y, split = load_features()
+    feature_path = DATA_DIR / ("features_v2.npz" if args.feature_version == "v2" else "features.npz")
+    feats, y, split = load_features(feature_path, feature_version=args.feature_version)
     if args.aug:
-        a = np.load(DATA_DIR / "features_aug.npz")
+        aug_path = DATA_DIR / ("features_aug_v2.npz" if args.feature_version == "v2"
+                               else "features_aug.npz")
+        a = np.load(aug_path, allow_pickle=False)
+        if args.feature_version == "v2" and "feature_version" not in a.files:
+            raise SystemExit("v2 augmented archive is missing feature_version metadata")
+        if "feature_version" in a.files and str(a["feature_version"].item()) != args.feature_version:
+            raise SystemExit("augmented archive feature version does not match --feature-version")
         for k in feats:
             feats[k] = np.concatenate([feats[k], a[k]])
         y = np.concatenate([y, a["y"]])
@@ -109,7 +119,8 @@ def main():
             tag = "%s%s|%s" % (fs, suffix, model_name)
             safe = fs.replace("+", "_") + suffix
             print("\n=== %s ===" % tag)
-            pre = Preprocessor(blocks).fit({b: sub[b][tr] for b in blocks})
+            pre = Preprocessor(blocks, feature_version=args.feature_version).fit(
+                {b: sub[b][tr] for b in blocks})
             masks = (("tr", tr), ("va", va)) if args.skip_test else (("tr", tr), ("va", va), ("te", te))
             X = {k: pre.transform({b: sub[b][m] for b in blocks}) for k, m in masks}
             pre.save(MODELS_DIR / ("%s_%s_pre.pkl" % (safe, model_name)))
