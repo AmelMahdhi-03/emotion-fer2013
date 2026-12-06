@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--rf-trees", type=int, default=300)
     ap.add_argument("--rf-depth", type=int, default=25)
     ap.add_argument("--aug", action="store_true", help="add data/features_aug.npz (train rows only)")
+    ap.add_argument("--skip-test", action="store_true", help="do not evaluate or report the test split")
+    ap.add_argument("--no-best-json", action="store_true", help="do not write models/best_mlp.json")
     ap.add_argument("--suffix", default=None, help="name suffix for saved models (default: _aug with --aug)")
     ap.add_argument("--balance-power", type=float, default=0.5,
                     help="class weights = (balanced)^power ; 0 = none, 0.5 = soft (recommended when imbalanced), 1.0 = full balanced")
@@ -61,7 +63,10 @@ def main():
         split = np.concatenate([split, np.zeros(len(a["y"]), dtype=split.dtype)])
         print("added %d augmented training rows" % len(a["y"]))
     tr, va, te = split == 0, split == 1, split == 2
-    print("train/val/test = %d/%d/%d" % (tr.sum(), va.sum(), te.sum()))
+    if args.skip_test:
+        print("train/val = %d/%d" % (tr.sum(), va.sum()))
+    else:
+        print("train/val/test = %d/%d/%d" % (tr.sum(), va.sum(), te.sum()))
     n_classes = int(y.max()) + 1
     class_names = CLASSES[:n_classes]
     bs_ok = float(feats["bs"].std()) > 0
@@ -69,16 +74,28 @@ def main():
     widths = tuple(int(w) for w in args.mlp_widths.split(",") if w)
 
     def log(tag, features, model_name, dim, pred_va, pred_te, lat, params, size, safe):
-        m = compute_metrics_full(y[te], pred_te, class_names)
-        val_acc = float((pred_va == y[va]).mean())
-        print("val_acc %.4f | test acc %.4f | precision %.4f | recall %.4f | F1 %.4f | %.3f ms/sample | %.2f MB"
-              % (val_acc, m["acc"], m["precision"], m["recall"], m["macro_f1"], lat, size))
-        print("top confusions:", top_confused_pairs(m["cm"], class_names, 5))
-        save_confusion(y[te], pred_te, RESULTS_DIR / ("cm_%s_%s.png" % (safe, model_name)), tag)
-        save_per_class_bars(y[te], pred_te, RESULTS_DIR / ("perclass_%s_%s.png" % (safe, model_name)), tag)
+        val_metrics = compute_metrics_full(y[va], pred_va, class_names)
+        val_acc = val_metrics["acc"]
+        val_f1 = val_metrics["per_class"]["f1"]
+        print("val_acc %.4f | val macro-F1 %.4f | val min-class F1 %.4f"
+              % (val_acc, val_metrics["macro_f1"], min(val_f1)))
+        print("val per-class F1:", dict(zip(class_names, val_f1)))
+        if pred_te is None:
+            m = None
+            test_metrics = dict(test_acc=None, precision=None, recall=None, macro_f1=None)
+        else:
+            m = compute_metrics_full(y[te], pred_te, class_names)
+            print("test acc %.4f | precision %.4f | recall %.4f | F1 %.4f | %.3f ms/sample | %.2f MB"
+                  % (m["acc"], m["precision"], m["recall"], m["macro_f1"], lat, size))
+            print("top confusions:", top_confused_pairs(m["cm"], class_names, 5))
+            save_confusion(y[te], pred_te, RESULTS_DIR / ("cm_%s_%s.png" % (safe, model_name)), tag)
+            save_per_class_bars(y[te], pred_te, RESULTS_DIR / ("perclass_%s_%s.png" % (safe, model_name)), tag)
+            test_metrics = dict(test_acc=m["acc"], precision=m["precision"], recall=m["recall"], macro_f1=m["macro_f1"])
         rows.append(dict(experiment=tag, features=features, model=model_name, dim=dim, val_acc=val_acc,
-                         test_acc=m["acc"], precision=m["precision"], recall=m["recall"], macro_f1=m["macro_f1"],
-                         params=params, size_mb=round(size, 3), latency_ms=round(lat, 4)))
+                         val_macro_f1=val_metrics["macro_f1"], val_min_class_f1=min(val_f1),
+                         val_per_class_f1=json.dumps(dict(zip(class_names, val_f1))),
+                         **test_metrics, params=params, size_mb=round(size, 3),
+                         latency_ms=None if lat is None else round(lat, 4)))
         return val_acc, m
 
     # ------------------------------------------------------------------ feature-based models
@@ -93,7 +110,8 @@ def main():
             safe = fs.replace("+", "_") + suffix
             print("\n=== %s ===" % tag)
             pre = Preprocessor(blocks).fit({b: sub[b][tr] for b in blocks})
-            X = {k: pre.transform({b: sub[b][m] for b in blocks}) for k, m in (("tr", tr), ("va", va), ("te", te))}
+            masks = (("tr", tr), ("va", va)) if args.skip_test else (("tr", tr), ("va", va), ("te", te))
+            X = {k: pre.transform({b: sub[b][m] for b in blocks}) for k, m in masks}
             pre.save(MODELS_DIR / ("%s_%s_pre.pkl" % (safe, model_name)))
 
             if model_name == "mlp":
@@ -112,10 +130,13 @@ def main():
                 nmlp = keras_to_numpy(model)
                 npz = MODELS_DIR / ("%s_mlp.npz" % safe)
                 nmlp.save(npz)
-                kp = model.predict(X["te"][:min(200, len(X["te"]))], verbose=0).argmax(1)
-                assert (kp == nmlp.predict(X["te"][:min(200, len(X["te"]))])).mean() > 0.99, "numpy export mismatch"
-                pred_te, pred_va = nmlp.predict(X["te"]), nmlp.predict(X["va"])
-                lat = latency_ms(nmlp.predict, X["te"][:1])
+                check_x = X["va"] if args.skip_test else X["te"]
+                check_x = check_x[:min(200, len(check_x))]
+                kp = model.predict(check_x, verbose=0).argmax(1)
+                assert (kp == nmlp.predict(check_x)).mean() > 0.99, "numpy export mismatch"
+                pred_te = None if args.skip_test else nmlp.predict(X["te"])
+                pred_va = nmlp.predict(X["va"])
+                lat = None if args.skip_test else latency_ms(nmlp.predict, X["te"][:1])
                 val_acc, _ = log(tag, fs + suffix, "mlp", pre.dim, pred_va, pred_te, lat, nmlp.n_params,
                                  file_mb(npz), safe)
                 if best is None or val_acc > best["val_acc"]:
@@ -141,9 +162,10 @@ def main():
                 save_rf_curve(curve, RESULTS_DIR / ("curves_%s_rf.png" % safe), "(%s)" % (fs + suffix))
                 path = MODELS_DIR / ("%s_rf.joblib" % safe)
                 joblib.dump(rf, path, compress=3)
-                pred_te, pred_va = rf.predict(X["te"]), rf.predict(X["va"])
+                pred_te = None if args.skip_test else rf.predict(X["te"])
+                pred_va = rf.predict(X["va"])
                 rf.set_params(n_jobs=1)
-                lat = latency_ms(rf.predict, X["te"][:1], n=30, warmup=3, repeats=3)
+                lat = None if args.skip_test else latency_ms(rf.predict, X["te"][:1], n=30, warmup=3, repeats=3)
                 nodes = int(sum(t.tree_.node_count for t in rf.estimators_))
                 log(tag, fs + suffix, "rf", pre.dim, pred_va, pred_te, lat, nodes, file_mb(path), safe)
 
@@ -165,19 +187,19 @@ def main():
         save_history(hist, RESULTS_DIR / ("hist_%s_cnn.json" % safe))
         path = MODELS_DIR / ("%s_cnn.keras" % safe)
         model.save(path)
-        pred_te = model.predict(Xp[te], batch_size=64, verbose=0).argmax(1)
+        pred_te = None if args.skip_test else model.predict(Xp[te], batch_size=64, verbose=0).argmax(1)
         pred_va = model.predict(Xp[va], batch_size=64, verbose=0).argmax(1)
-        lat = latency_ms(lambda a: model(a, training=False), Xp[te][:1], n=20, warmup=3, repeats=2)
+        lat = None if args.skip_test else latency_ms(lambda a: model(a, training=False), Xp[te][:1], n=20, warmup=3, repeats=2)
         log(tag, "pixels" + suffix, "cnn", int(np.prod(feats["pix"].shape[1:])), pred_va, pred_te, lat,
             model.count_params(), file_mb(path), safe)
 
     df = append_results(rows)
-    if rows:
+    if rows and not args.skip_test:
         save_comparison(rows, RESULTS_DIR / "comparison.png")
-    if best:
+    if best and not args.no_best_json:
         (MODELS_DIR / "best_mlp.json").write_text(json.dumps(best))
         print("\nBest MLP (by validation accuracy): %s%s" % (best["set"], suffix))
-    if len(df):
+    if len(df) and not args.skip_test:
         print("\n" + df.to_string(index=False))
 
 
