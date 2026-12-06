@@ -11,6 +11,7 @@ from common import (CLASSES, DATA_DIR, RESULTS_DIR, SEED, Preprocessor,
 
 MACRO_GAIN_THRESHOLD = 0.01
 MAX_CLASS_F1_LOSS = 0.03
+MIN_TRAIN_CLASS_RATIO = 0.10
 BOOTSTRAP_REPLICATES = 2000
 _AUG_WORKER = {}
 
@@ -109,25 +110,44 @@ def cv_splits(pool_source_idx, y_pool, folds):
     return list(skf.split(np.zeros(len(y_pool)), y_pool, groups))
 
 
-def evaluate_variant(feats, y, pool, aug, folds, widths, dropout, epochs):
+def evaluate_variant(feats, y, pool, aug, folds, widths, dropout, epochs, only_fold=None):
     from kmodels import build_mlp, fit_keras
     from sklearn.metrics import f1_score, precision_recall_fscore_support
 
     blocks = ("lm", "bs", "hog")
     fold_splits = cv_splits(pool, y, folds)
+    if only_fold is None:
+        selected_folds = enumerate(fold_splits, 1)
+    else:
+        if not 0 <= only_fold < len(fold_splits):
+            raise ValueError("only_fold must be between 0 and %d" % (len(fold_splits) - 1))
+        selected_folds = [(only_fold + 1, fold_splits[only_fold])]
     pred = np.full(len(y), -1, dtype=np.int64)
     fold_scores = []
 
-    for fold, (tr_pos, va_pos) in enumerate(fold_splits, 1):
+    for fold, (tr_pos, va_pos) in selected_folds:
         tr_sources = pool[tr_pos]
         tr_feats = {b: feats[b][tr_sources] for b in blocks}
         tr_y = y[tr_pos]
 
         if aug is not None:
             keep = np.isin(aug["source_idx"], tr_sources)
+            copy_sources = aug["source_idx"][keep]
+            assert np.all(np.isin(copy_sources, tr_sources)), \
+                "fold %d includes an augmented copy from outside its training sources" % fold
             if keep.any():
                 tr_feats = {b: np.concatenate([tr_feats[b], aug[b][keep]]) for b in blocks}
                 tr_y = np.concatenate([tr_y, aug["y"][keep]])
+
+        class_counts = np.bincount(tr_y, minlength=len(CLASSES))
+        max_count = int(class_counts.max())
+        min_max_ratio = float(class_counts.min() / max_count) if max_count else 0.0
+        print("  fold %d/%d train class counts %s | min/max %.3f" %
+              (fold, folds, dict(zip(CLASSES, class_counts.tolist())), min_max_ratio))
+        if aug is not None:
+            assert min_max_ratio >= MIN_TRAIN_CLASS_RATIO, \
+                "fold %d train min/max class ratio %.3f is below %.2f" % (
+                    fold, min_max_ratio, MIN_TRAIN_CLASS_RATIO)
 
         va_sources = pool[va_pos]
         va_feats = {b: feats[b][va_sources] for b in blocks}
@@ -150,7 +170,7 @@ def evaluate_variant(feats, y, pool, aug, folds, widths, dropout, epochs):
         print("  fold %d/%d macro-F1 %.4f" % (fold, folds, macro))
         del model
 
-    if np.any(pred < 0):
+    if only_fold is None and np.any(pred < 0):
         raise RuntimeError("Missing out-of-fold predictions")
     return pred, fold_scores
 
@@ -180,9 +200,14 @@ def main():
     ap.add_argument("--max-per-image", type=int, default=6)
     ap.add_argument("--workers", type=int, default=max(1, (__import__("os").cpu_count() or 2) - 1))
     ap.add_argument("--folds", type=int, default=5)
+    ap.add_argument("--only-fold", type=int, choices=range(5),
+                    help="run only this zero-based fold (0-4); skips aggregate bootstrap/retention")
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--bootstrap", type=int, default=BOOTSTRAP_REPLICATES)
     args = ap.parse_args()
+
+    if args.only_fold is not None and args.folds != 5:
+        ap.error("--only-fold requires --folds 5")
 
     if args.generate_aug_archive:
         generate_aug_archive(args.src, args.generate_aug_archive, args.target_ratio,
@@ -214,9 +239,15 @@ def main():
           (len(pool), int((split == 2).sum()), args.folds))
 
     pred_base, base_fold = evaluate_variant(feats, y_pool, pool, None,
-                                             args.folds, widths, dropout, args.epochs)
+                                             args.folds, widths, dropout, args.epochs,
+                                             only_fold=args.only_fold)
     pred_aug, aug_fold = evaluate_variant(feats, y_pool, pool,
-                                           aug, args.folds, widths, dropout, args.epochs)
+                                           aug, args.folds, widths, dropout, args.epochs,
+                                           only_fold=args.only_fold)
+
+    if args.only_fold is not None:
+        print("single-fold diagnostic only; bootstrap CI and retention are not computed")
+        return
 
     base_macro = np.asarray([x[0] for x in base_fold])
     aug_macro = np.asarray([x[0] for x in aug_fold])
