@@ -1,0 +1,140 @@
+command: python train.py --sets lm+bs+hog --models mlp --skip-test --no-best-json --suffix _p0_noaug
+seed: 42
+2026-12-06 19:42:05.211283: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-12-06 19:42:05.365234: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:467] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1796582525.446239   14962 cuda_dnn.cc:8579] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+E0000 00:00:1796582525.473839   14962 cuda_blas.cc:1407] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+W0000 00:00:1796582525.674089   14962 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1796582525.674159   14962 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1796582525.674163   14962 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1796582525.674164   14962 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+2026-12-06 19:42:05.682345: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+I0000 00:00:1796582535.650618   14962 gpu_device.cc:2019] Created device /job:localhost/replica:0/task:0/device:GPU:0 with 3618 MB memory:  -> device: 0, name: NVIDIA GeForce RTX 3050 6GB Laptop GPU, pci bus id: 0000:01:00.0, compute capability: 8.6
+train/val = 30121/637
+
+=== lm+bs+hog_p0_noaug|mlp ===
+Epoch 1/40
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796582538.719809   14962 service.cc:152] XLA service 0x10d4d5c0 initialized for platform CUDA (this does not guarantee that XLA will be used). Devices:
+I0000 00:00:1796582538.719847   14962 service.cc:160]   StreamExecutor device (0): NVIDIA GeForce RTX 3050 6GB Laptop GPU, Compute Capability 8.6
+2026-12-06 19:42:18.770402: I tensorflow/compiler/mlir/tensorflow/utils/dump_mlir_util.cc:269] disabling MLIR crash reproducer, set env var `MLIR_CRASH_REPRODUCER_DIRECTORY` to enable.
+I0000 00:00:1796582538.592771   14962 cuda_dnn.cc:529] Loaded cuDNN version 90300
+I0000 00:00:1796582541.700692   14962 device_compiler.h:188] Compiled cluster using XLA!  This line is logged at most once for the lifetime of the process.
+2026-12-06 19:42:33.832954: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_84_0', 324 bytes spill stores, 324 bytes spill loads
+
+2026-12-06 19:42:33.836457: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_84', 468 bytes spill stores, 468 bytes spill loads
+
+2026-12-06 19:42:34.785700: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_84_0', 232 bytes spill stores, 372 bytes spill loads
+
+2026-12-06 19:42:38.006594: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_86', 200 bytes spill stores, 200 bytes spill loads
+
+2026-12-06 19:42:38.182202: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_86', 8 bytes spill stores, 8 bytes spill loads
+
+2026-12-06 19:42:38.268409: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_97', 8 bytes spill stores, 8 bytes spill loads
+
+2026-12-06 19:42:38.500422: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_86_0', 12 bytes spill stores, 12 bytes spill loads
+
+2026-12-06 19:42:38.690027: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_108', 12 bytes spill stores, 12 bytes spill loads
+
+2026-12-06 19:42:38.762982: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_86_0', 436 bytes spill stores, 436 bytes spill loads
+
+2026-12-06 19:42:39.373966: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_86', 8 bytes spill stores, 8 bytes spill loads
+
+2026-12-06 19:42:39.551674: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_97', 24 bytes spill stores, 24 bytes spill loads
+
+471/471 - 26s - 56ms/step - accuracy: 0.4912 - loss: 1.4092 - val_accuracy: 0.4553 - val_loss: 1.5778 - learning_rate: 0.0010
+Epoch 2/40
+471/471 - 6s - 14ms/step - accuracy: 0.5688 - loss: 1.2443 - val_accuracy: 0.4584 - val_loss: 1.5374 - learning_rate: 0.0010
+Epoch 3/40
+471/471 - 2s - 3ms/step - accuracy: 0.6014 - loss: 1.1917 - val_accuracy: 0.4678 - val_loss: 1.5071 - learning_rate: 0.0010
+Epoch 4/40
+471/471 - 3s - 6ms/step - accuracy: 0.6172 - loss: 1.1607 - val_accuracy: 0.4914 - val_loss: 1.5021 - learning_rate: 0.0010
+Epoch 5/40
+471/471 - 6s - 12ms/step - accuracy: 0.6345 - loss: 1.1319 - val_accuracy: 0.4961 - val_loss: 1.4960 - learning_rate: 0.0010
+Epoch 6/40
+471/471 - 3s - 7ms/step - accuracy: 0.6512 - loss: 1.1053 - val_accuracy: 0.5008 - val_loss: 1.4827 - learning_rate: 0.0010
+Epoch 7/40
+471/471 - 2s - 5ms/step - accuracy: 0.6664 - loss: 1.0758 - val_accuracy: 0.5196 - val_loss: 1.4582 - learning_rate: 0.0010
+Epoch 8/40
+471/471 - 3s - 7ms/step - accuracy: 0.6866 - loss: 1.0481 - val_accuracy: 0.5196 - val_loss: 1.4703 - learning_rate: 0.0010
+Epoch 9/40
+471/471 - 7s - 14ms/step - accuracy: 0.6985 - loss: 1.0201 - val_accuracy: 0.5290 - val_loss: 1.4493 - learning_rate: 0.0010
+Epoch 10/40
+471/471 - 3s - 7ms/step - accuracy: 0.7149 - loss: 0.9908 - val_accuracy: 0.5479 - val_loss: 1.4375 - learning_rate: 0.0010
+Epoch 11/40
+471/471 - 6s - 14ms/step - accuracy: 0.7326 - loss: 0.9618 - val_accuracy: 0.5338 - val_loss: 1.4678 - learning_rate: 0.0010
+Epoch 12/40
+471/471 - 5s - 10ms/step - accuracy: 0.7487 - loss: 0.9350 - val_accuracy: 0.5432 - val_loss: 1.4446 - learning_rate: 0.0010
+Epoch 13/40
+471/471 - 3s - 6ms/step - accuracy: 0.7609 - loss: 0.9086 - val_accuracy: 0.5416 - val_loss: 1.4467 - learning_rate: 0.0010
+Epoch 14/40
+471/471 - 7s - 14ms/step - accuracy: 0.7775 - loss: 0.8821 - val_accuracy: 0.5432 - val_loss: 1.4659 - learning_rate: 0.0010
+Epoch 15/40
+471/471 - 7s - 15ms/step - accuracy: 0.8149 - loss: 0.8118 - val_accuracy: 0.5369 - val_loss: 1.4699 - learning_rate: 5.0000e-04
+Epoch 16/40
+471/471 - 6s - 13ms/step - accuracy: 0.8319 - loss: 0.7816 - val_accuracy: 0.5526 - val_loss: 1.4655 - learning_rate: 5.0000e-04
+Epoch 17/40
+471/471 - 2s - 5ms/step - accuracy: 0.8456 - loss: 0.7540 - val_accuracy: 0.5353 - val_loss: 1.4852 - learning_rate: 5.0000e-04
+Epoch 18/40
+471/471 - 6s - 13ms/step - accuracy: 0.8557 - loss: 0.7409 - val_accuracy: 0.5589 - val_loss: 1.4831 - learning_rate: 5.0000e-04
+Epoch 19/40
+471/471 - 7s - 15ms/step - accuracy: 0.8760 - loss: 0.7017 - val_accuracy: 0.5620 - val_loss: 1.4818 - learning_rate: 2.5000e-04
+Epoch 20/40
+471/471 - 7s - 15ms/step - accuracy: 0.8833 - loss: 0.6855 - val_accuracy: 0.5620 - val_loss: 1.4780 - learning_rate: 2.5000e-04
+Epoch 21/40
+471/471 - 3s - 7ms/step - accuracy: 0.8896 - loss: 0.6748 - val_accuracy: 0.5542 - val_loss: 1.4829 - learning_rate: 2.5000e-04
+Epoch 22/40
+471/471 - 7s - 14ms/step - accuracy: 0.8951 - loss: 0.6666 - val_accuracy: 0.5651 - val_loss: 1.4917 - learning_rate: 2.5000e-04
+Epoch 23/40
+471/471 - 5s - 11ms/step - accuracy: 0.9056 - loss: 0.6466 - val_accuracy: 0.5730 - val_loss: 1.4859 - learning_rate: 1.2500e-04
+Epoch 24/40
+471/471 - 3s - 7ms/step - accuracy: 0.9092 - loss: 0.6363 - val_accuracy: 0.5651 - val_loss: 1.4801 - learning_rate: 1.2500e-04
+Epoch 25/40
+471/471 - 7s - 14ms/step - accuracy: 0.9117 - loss: 0.6330 - val_accuracy: 0.5683 - val_loss: 1.4882 - learning_rate: 1.2500e-04
+Epoch 26/40
+471/471 - 7s - 15ms/step - accuracy: 0.9160 - loss: 0.6284 - val_accuracy: 0.5651 - val_loss: 1.5018 - learning_rate: 1.2500e-04
+Epoch 27/40
+471/471 - 3s - 6ms/step - accuracy: 0.9193 - loss: 0.6211 - val_accuracy: 0.5699 - val_loss: 1.4845 - learning_rate: 6.2500e-05
+Epoch 28/40
+471/471 - 7s - 14ms/step - accuracy: 0.9219 - loss: 0.6154 - val_accuracy: 0.5699 - val_loss: 1.4910 - learning_rate: 6.2500e-05
+Epoch 29/40
+471/471 - 7s - 14ms/step - accuracy: 0.9240 - loss: 0.6122 - val_accuracy: 0.5699 - val_loss: 1.4883 - learning_rate: 6.2500e-05
+Epoch 30/40
+471/471 - 7s - 15ms/step - accuracy: 0.9245 - loss: 0.6117 - val_accuracy: 0.5683 - val_loss: 1.4900 - learning_rate: 6.2500e-05
+Epoch 31/40
+471/471 - 8s - 16ms/step - accuracy: 0.9280 - loss: 0.6047 - val_accuracy: 0.5761 - val_loss: 1.4826 - learning_rate: 3.1250e-05
+Epoch 32/40
+471/471 - 7s - 14ms/step - accuracy: 0.9276 - loss: 0.6049 - val_accuracy: 0.5777 - val_loss: 1.4818 - learning_rate: 3.1250e-05
+Epoch 33/40
+471/471 - 6s - 14ms/step - accuracy: 0.9275 - loss: 0.6028 - val_accuracy: 0.5793 - val_loss: 1.4831 - learning_rate: 3.1250e-05
+Epoch 34/40
+471/471 - 7s - 15ms/step - accuracy: 0.9297 - loss: 0.6023 - val_accuracy: 0.5746 - val_loss: 1.4853 - learning_rate: 3.1250e-05
+Epoch 35/40
+471/471 - 7s - 15ms/step - accuracy: 0.9327 - loss: 0.5965 - val_accuracy: 0.5714 - val_loss: 1.4861 - learning_rate: 1.5625e-05
+Epoch 36/40
+471/471 - 7s - 16ms/step - accuracy: 0.9305 - loss: 0.5995 - val_accuracy: 0.5793 - val_loss: 1.4845 - learning_rate: 1.5625e-05
+Epoch 37/40
+471/471 - 3s - 7ms/step - accuracy: 0.9310 - loss: 0.5971 - val_accuracy: 0.5746 - val_loss: 1.4867 - learning_rate: 1.5625e-05
+Epoch 38/40
+471/471 - 3s - 6ms/step - accuracy: 0.9332 - loss: 0.5947 - val_accuracy: 0.5761 - val_loss: 1.4873 - learning_rate: 1.5625e-05
+Epoch 39/40
+471/471 - 6s - 13ms/step - accuracy: 0.9327 - loss: 0.5971 - val_accuracy: 0.5730 - val_loss: 1.4850 - learning_rate: 7.8125e-06
+Epoch 40/40
+471/471 - 8s - 16ms/step - accuracy: 0.9322 - loss: 0.5962 - val_accuracy: 0.5761 - val_loss: 1.4854 - learning_rate: 7.8125e-06
+2026-12-06 19:46:15.041456: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_55', 188 bytes spill stores, 188 bytes spill loads
+
+2026-12-06 19:46:18.735540: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_55', 104 bytes spill stores, 104 bytes spill loads
+
+2026-12-06 19:46:18.927203: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_55', 8 bytes spill stores, 8 bytes spill loads
+
+2026-12-06 19:46:19.150671: I external/local_xla/xla/stream_executor/cuda/subprocess_compilation.cc:346] ptxas warning : Registers are spilled to local memory in function 'gemm_fusion_dot_66', 8 bytes spill stores, 8 bytes spill loads
+
+final train/val loss gap: -0.8893 (negative => val harder)
+WARNING: possible overfitting (train loss down, val loss up in last third of training)
+val_acc 0.5761 | val macro-F1 0.5673 | val min-class F1 0.3894
+val per-class F1: {'angry': 0.5572139303482587, 'disgusted': 0.3893805309734513, 'fear': 0.450261780104712, 'happy': 0.7559808612440191, 'neutral': 0.5555555555555556, 'sad': 0.47959183673469385, 'surprised': 0.7831325301204819}
+real 260.85
+user 275.36
+sys 31.48

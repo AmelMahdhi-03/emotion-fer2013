@@ -1,0 +1,6 @@
+2026-12-06 23:04:18.509734: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-12-06 23:04:18.595190: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+[environment.cc:36] Creating LiteRT environment with options
+[accelerator_registry.cc:54] RegisterAccelerator: ptr=0x72e6100047a0, name=CpuAccelerator
+saved data/features_aug_src.npz rows 1536 source_idx 1536
