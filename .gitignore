@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+fer2013/
+data/*.npz
+*.log
+*.bak
+models/*.keras
+models/*.joblib

@@ -1,0 +1,34 @@
+﻿model: lm_bs_hog_aug mlp | test images: 455 
+
+              precision    recall  f1-score   support
+
+       angry      0.444     0.492     0.467        65
+   disgusted      0.758     0.723     0.740        65
+        fear      0.408     0.308     0.351        65
+       happy      0.808     0.908     0.855        65
+     neutral      0.444     0.492     0.467        65
+         sad      0.381     0.369     0.375        65
+   surprised      0.750     0.738     0.744        65
+
+    accuracy                          0.576       455
+   macro avg      0.571     0.576     0.571       455
+weighted avg      0.571     0.576     0.571       455
+
+share of the test set vs share of predictions (a big gap = bias):
+  angry      true  14.3%   predicted  15.8%
+  disgusted  true  14.3%   predicted  13.6%
+  fear       true  14.3%   predicted  10.8%
+  happy      true  14.3%   predicted  16.0%
+  neutral    true  14.3%   predicted  15.8%
+  sad        true  14.3%   predicted  13.8%
+  surprised  true  14.3%   predicted  14.1%
+
+most frequent confusions:
+  sad        -> neutral      16  (25% of all sad)
+  neutral    -> sad          16  (25% of all neutral)
+  fear       -> sad          11  (17% of all fear)
+  fear       -> angry        11  (17% of all fear)
+  sad        -> angry        10  (15% of all sad)
+  surprised  -> fear          9  (14% of all surprised)
+  fear       -> neutral       9  (14% of all fear)
+  disgusted  -> angry         8  (12% of all disgusted)

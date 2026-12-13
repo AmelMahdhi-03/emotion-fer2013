@@ -1,0 +1,55 @@
+{
+  "n_val_per_class": 91,
+  "n_test_per_class": 91,
+  "train_per_class": null,
+  "merge_disgusted": false,
+  "class_names": [
+    "angry",
+    "disgusted",
+    "fear",
+    "happy",
+    "neutral",
+    "sad",
+    "surprised"
+  ],
+  "raw_counts": [
+    4688,
+    458,
+    4755,
+    8777,
+    6013,
+    5871,
+    3190
+  ],
+  "train_counts": [
+    4506,
+    276,
+    4573,
+    8595,
+    5831,
+    5689,
+    3008
+  ],
+  "val_counts": [
+    91,
+    91,
+    91,
+    91,
+    91,
+    91,
+    91
+  ],
+  "test_counts": [
+    91,
+    91,
+    91,
+    91,
+    91,
+    91,
+    91
+  ],
+  "data_root": "fer2013",
+  "n_removed_dup": 2135,
+  "seed": 42,
+  "quick": false
+}
